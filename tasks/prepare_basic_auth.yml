@@ -11,14 +11,25 @@
 - name: Run if HTTP Basic authentication is enabled
   when: docker_registry_browser_basic_auth_enabled | bool
   block:
-    - name: Ensure Apache Docker image is pulled for generating htpasswd file
+    - name: Ensure Apache container image for generating the htpasswd file is pulled via community.docker.docker_image_pull
+      when: devture_systemd_docker_base_container_image_pull_method == 'ansible-module'
       community.docker.docker_image_pull:
         name: "{{ docker_registry_browser_basic_auth_apache_container_image }}"
         pull: always
-      register: result
+      register: docker_registry_browser_basic_auth_apache_container_image_pull_result_ansible_module
       retries: "{{ devture_playbook_help_container_retries_count }}"
       delay: "{{ devture_playbook_help_container_retries_delay }}"
-      until: result is not failed
+      until: docker_registry_browser_basic_auth_apache_container_image_pull_result_ansible_module is not failed
+
+    - name: Ensure Apache container image for generating the htpasswd file is pulled via ansible.builtin.command
+      when: devture_systemd_docker_base_container_image_pull_method == 'command'
+      ansible.builtin.command:
+        cmd: "{{ devture_systemd_docker_base_host_command_docker }} pull {{ docker_registry_browser_basic_auth_apache_container_image }}"
+      register: docker_registry_browser_basic_auth_apache_container_image_pull_result_command
+      retries: "{{ devture_playbook_help_container_retries_count }}"
+      delay: "{{ devture_playbook_help_container_retries_delay }}"
+      until: docker_registry_browser_basic_auth_apache_container_image_pull_result_command is not failed
+      changed_when: "'Downloaded newer image' in docker_registry_browser_basic_auth_apache_container_image_pull_result_command.stdout"
 
     # We store the password in a file and make the `htpasswd` tool read it from there,
     # as opposed to passing it directly on stdin (which will expose it to other processes on the server).
